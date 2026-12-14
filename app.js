@@ -440,7 +440,7 @@
 
     state.settings = loadSettings();
     if (state.settings && H.validateSettings(state.settings).length === 0) startApp();
-    else { fillSettingsForm(); show('view-settings', true); }
+    else { var link = new URLSearchParams(location.hash.slice(1)); if (H.isWebAppUrl(link.get('url'))) state.settings = { url: link.get('url'), key: link.get('key') || '', name: '' }; fillSettingsForm(); show('view-settings', true); }
   }
 
   init();

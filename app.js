@@ -304,10 +304,12 @@
       '<p class="item-name">' + e(item.name) + (item.shopping ? '<span class="tag">買い物</span>' : '') + '</p>' +
       '<div class="stock">' + item.stock + '<small>個（未開封）・' + item.min + '個以下で買い物へ</small></div>' +
       '<div class="row" style="margin-top:12px"><button class="open" id="do-open">開けた</button></div>' +
+      (item.shopping ? '<div class="row" style="margin-top:10px"><button class="ghost small" id="do-remove">買い物から外す</button></div>' : '') +
       '<div class="qty"><span class="muted">補充</span><input id="restock-qty" type="number" inputmode="numeric" min="1" value="1"><span class="muted">個</span>' +
       '<button class="restock" id="do-restock" style="flex:1">補充した</button></div>';
     $('do-open').onclick = function () { doOpen(item.code); };
     $('do-restock').onclick = function () { doRestock(item.code, $('restock-qty').value); };
+    if (item.shopping) $('do-remove').onclick = function () { doRemove(item.code); };
   }
 
   async function doOpen(code) {
@@ -331,6 +333,14 @@
     toast('「' + data.item.name + '」を補充しました（' + data.item.stock + '個）', { label: '取り消し', onAction: function () { doUndo(data.recordId, code); } });
   }
 
+  async function doRemove(code) {
+    var data = await write('remove', { code: code });
+    if (!data) return;
+    if (state.current && state.current.code === code) renderItem(data.item);
+    $('banner-slot').innerHTML = '';
+    toast('「' + data.item.name + '」を買い物から外しました\n補充するまでは、開けても自動では入りません', { label: '取り消し', onAction: function () { doUndo(data.recordId, code); } });
+  }
+
   async function doUndo(recordId, code) {
     var data = await write('undo', { recordId: recordId });
     if (!data) return;
@@ -352,7 +362,8 @@
 
     var shop = H.shoppingItems(state.items);
     $('shop-list').innerHTML = shop.map(function (x) {
-      return '<li><span class="name">' + e(x.name) + '</span><button class="restock small" data-restock="' + e(x.code) + '">補充した</button></li>';
+      return '<li><span class="name">' + e(x.name) + '</span><button class="ghost small" data-remove="' + e(x.code) + '">外す</button>' +
+        '<button class="restock small" data-restock="' + e(x.code) + '">補充した</button></li>';
     }).join('');
     show('shop-empty', shop.length === 0);
     $('shop-count').textContent = shop.length;
@@ -433,6 +444,8 @@
       showItem(item);
     };
     $('shop-list').onclick = function (ev) {
+      var r = ev.target.closest('button[data-remove]');
+      if (r) { r.disabled = true; doRemove(r.dataset.remove).then(function () { r.disabled = false; }); return; }
       var b = ev.target.closest('button[data-restock]');
       if (b) { b.disabled = true; doRestock(b.dataset.restock, 1).then(function () { b.disabled = false; }); }
     };
@@ -440,7 +453,7 @@
 
     state.settings = loadSettings();
     if (state.settings && H.validateSettings(state.settings).length === 0) startApp();
-    else { var link = new URLSearchParams(location.hash.slice(1)); if (H.isWebAppUrl(link.get('url'))) state.settings = { url: link.get('url'), key: link.get('key') || '', name: '' }; fillSettingsForm(); show('view-settings', true); }
+    else { fillSettingsForm(); show('view-settings', true); }
   }
 
   init();
